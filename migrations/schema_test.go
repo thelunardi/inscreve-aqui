@@ -268,7 +268,7 @@ func seed(t *testing.T, pool *pgxpool.Pool, capacity int) *seeded {
 	ctx := context.Background()
 	s := &seeded{pool: pool}
 	err := pool.QueryRow(ctx,
-		`INSERT INTO events (name, starts_at) VALUES ('Pedal Teste', now() + interval '30 days') RETURNING id`,
+		`INSERT INTO events (name, starts_at, location) VALUES ('Pedal Teste', now() + interval '30 days', 'Cidade Teste') RETURNING id`,
 	).Scan(&s.eventID)
 	if err != nil {
 		t.Fatal(err)
