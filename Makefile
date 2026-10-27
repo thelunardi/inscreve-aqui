@@ -1,7 +1,11 @@
 -include .env
 export
 
-.PHONY: help db-up db-down db-reset migrate-up migrate-status migrate-down migration fmt-check tidy-check build vet test test-race check
+# sqlc fica em um módulo separado (tools/go.mod) para não trazer as
+# dependências dele para o go.mod do projeto.
+SQLC = go tool -modfile=tools/go.mod sqlc
+
+.PHONY: help db-up db-down db-reset migrate-up migrate-status migrate-down migration sqlc-generate sqlc-check fmt-check tidy-check build vet test test-race check
 
 help: ## Lista os comandos disponíveis
 	@grep -hE '^[a-z-]+:.*## ' Makefile | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -31,6 +35,12 @@ migration: ## Cria uma migration vazia: make migration name=create_x
 	f=$$(printf "migrations/%05d_%s.sql" $$(( $${n:-0} + 1 )) "$(name)"); \
 	printf -- "-- +goose Up\n\n-- +goose Down\n" > $$f; \
 	echo "criado $$f"
+
+sqlc-generate: ## Gera o código Go das consultas SQL (rode ao alterar queries ou migrations)
+	$(SQLC) generate
+
+sqlc-check: ## Falha se o código gerado pelo sqlc estiver desatualizado
+	$(SQLC) diff
 
 fmt-check: ## Falha se algum arquivo não estiver formatado com gofmt
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "arquivos sem gofmt:"; echo "$$out"; exit 1; fi
