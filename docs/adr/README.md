@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Um ADR registra uma decisão importante: o contexto, a escolha feita, as alternativas descartadas e as consequências. ADRs não são editados depois de aceitos; se a decisão mudar, escreve-se um novo ADR que substitui o anterior, e o antigo recebe o status "Substituído por ADR-XXXX".
+Um ADR registra uma decisão importante: o contexto, a escolha feita, as alternativas descartadas e as consequências. ADRs não são editados depois de aceitos; se a decisão mudar, escreve-se um novo ADR que substitui o anterior, e o antigo recebe o status "Substituído por ADR-XXXX". A única exceção são esclarecimentos que não mudam a decisão: eles entram como uma seção "Esclarecimento (AAAA-MM-DD)" no fim do ADR, sem alterar o texto original.
 
 Para criar um novo ADR, copie [`0000-template.md`](0000-template.md) com o próximo número e abra um pull request.
 

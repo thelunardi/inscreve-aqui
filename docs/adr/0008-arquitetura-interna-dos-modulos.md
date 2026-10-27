@@ -49,3 +49,7 @@ Regras:
 - Há mais pacotes e alguma conversão entre os tipos gerados pelo banco e as entidades de domínio.
 - O pacote raiz de cada módulo precisa expor só o necessário; crescer essa fachada sem critério recria o acoplamento que a regra 2 evita.
 - Um teste de arquitetura deve verificar as regras 1 e 2 (por exemplo, que `domain` e `app` não importam `pgx`), já que o compilador não verifica todas elas.
+
+## Esclarecimento (2026-10-26)
+
+A regra 1 diz que nenhuma camada importa `pgx`, exceto `postgres` e `platform`. "Camada" se refere a `domain`, `app` e `http`. O pacote raiz de cada módulo (`internal/<module>/<module>.go`) e os comandos em `cmd/` não são camadas: são pontos de composição, que montam as peças, e podem importar `pgx` para receber o pool de conexões (por exemplo, `events.New(pool *pgxpool.Pool)`). A decisão não muda; o teste de arquitetura (`internal/archtest`) aplica a regra exatamente a `domain`, `app` e `http`.
