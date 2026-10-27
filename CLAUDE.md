@@ -77,7 +77,7 @@ Regras dos módulos (ADR-0001 e ADR-0008):
 - Outros módulos só importam o pacote raiz (`internal/<module>`). O miolo fica em `internal/<module>/internal/`, que o compilador protege.
 - Um módulo nunca lê ou escreve diretamente as tabelas de outro módulo. O dono de cada tabela está no ADR-0011; para alterar dados de outro módulo (reservar vagas, enfileirar e-mail), chame a API pública dele passando a mesma `tx`.
 - Dependências entre módulos não podem ser circulares. Se surgir a necessidade, sinalize: provavelmente a fronteira está errada.
-- Dependências apontam para dentro: `domain` não importa nada de infraestrutura; `app` importa `domain` e declara interfaces; `postgres` e `http` as implementam ou usam. Só `postgres` e `platform` importam `pgx`.
+- Dependências apontam para dentro: `domain` não importa nada de infraestrutura; `app` importa `domain` e declara interfaces; `postgres` e `http` as implementam ou usam. Entre as camadas (`domain`, `app`, `http`), só `postgres` importa `pgx`; fora delas, só `platform` e os pontos de composição (o pacote raiz de cada módulo e `cmd/`), que recebem o pool de conexões.
 - SQL existe somente no pacote `postgres`. Os tipos gerados pelo sqlc não saem dele: o repositório os converte em entidades de domínio.
 - Interfaces pequenas, declaradas por quem as usa (em `app`). Não crie interface para cada struct.
 - Transações: `platform` oferece um `Transactor` (`WithinTx(ctx, func(ctx context.Context, tx db.Tx) error) error`). `db.Tx` é opaco e passado explicitamente aos repositórios; nunca carregue a transação no `context.Context`.
@@ -118,7 +118,7 @@ CPF, data de nascimento e e-mail dos participantes são dados pessoais. Não reg
 
 - Regras de domínio (transições de status, cálculos) têm testes de unidade em `domain`, sem banco.
 - Regras que dependem do banco (unicidade, vagas, concorrência, idempotência) são testadas contra um PostgreSQL real, não com mocks.
-- Um teste de arquitetura verifica que `domain` e `app` não importam `pgx` nem pacotes de outras camadas externas.
+- O teste de arquitetura (`internal/archtest`) verifica que `domain` só usa a biblioteca padrão, que `app` só importa o próprio `domain`, `platform/db` e a API pública de outros módulos, que `http` não importa `pgx` nem `postgres`, e que `domain` e `app` não chamam `db.PgxTx`.
 - Testes obrigatórios para:
   - o mesmo webhook processado duas vezes;
   - webhook e reconciliação confirmando o mesmo pedido ao mesmo tempo;
