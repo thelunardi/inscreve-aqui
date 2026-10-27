@@ -1,0 +1,18 @@
+# Configuração do sqlc (ADR-0009). Um pacote gerado por módulo, sempre dentro
+# do adaptador postgres do módulo; os tipos gerados não saem de lá.
+# O schema vem das migrations, então o código gerado acompanha o banco real.
+version: "2"
+
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/events/internal/postgres/queries.sql
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/events/internal/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time

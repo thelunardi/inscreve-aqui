@@ -52,12 +52,19 @@ jobs:
         with:
           # Mesma versão menor do go.mod, com o patch mais recente.
           go-version: "1.25.x"
+          # Inclui o módulo de ferramentas para o sqlc compilado ficar em cache.
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
 
       - name: Formatação (gofmt)
         run: make fmt-check
 
       - name: go.mod arrumado
         run: make tidy-check
+
+      - name: Código do sqlc atualizado
+        run: make sqlc-check
 
       - name: Build
         run: make build
