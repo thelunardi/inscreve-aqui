@@ -18,6 +18,9 @@ import (
 	"github.com/thelunardi/inscreve-aqui/internal/platform/migrate"
 )
 
+// poolSize é o máximo de conexões de cada pool de teste.
+const poolSize = 4
+
 // defaultURL aponta para o PostgreSQL do docker-compose.yml.
 const defaultURL = "postgres://inscreve:inscreve@localhost:5432/postgres?sslmode=disable"
 
@@ -37,7 +40,16 @@ func New(t testing.TB) *pgxpool.Pool {
 		t.Fatalf("dbtest: apply migrations: %v", err)
 	}
 
-	pool, err := pgxpool.New(ctx, dbURL)
+	cfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		t.Fatalf("dbtest: parse url: %v", err)
+	}
+	// Pool pequeno e fixo, igual em qualquer máquina. O padrão do pgx depende
+	// do número de CPUs, e um pool grande esconde esgotamento de conexões
+	// (ex.: pedir ao pool uma conexão enquanto se segura a de uma transação)
+	// que só apareceria em máquinas menores, como as do CI.
+	cfg.MaxConns = poolSize
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("dbtest: open pool: %v", err)
 	}

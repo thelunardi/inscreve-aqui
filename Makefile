@@ -57,10 +57,14 @@ build: ## Compila todos os pacotes
 vet: ## Roda o go vet
 	go vet ./...
 
+# Limite por pacote: um teste travado (ex.: deadlock) falha em 5 minutos, com
+# o estado das goroutines, em vez de esperar os 10 minutos padrão do go test.
+TEST_TIMEOUT = 5m
+
 test: ## Roda os testes (precisa do banco: make db-up)
-	go test ./...
+	go test -timeout $(TEST_TIMEOUT) ./...
 
 test-race: ## Roda os testes com o detector de condições de corrida
-	go test -race ./...
+	go test -race -timeout $(TEST_TIMEOUT) ./...
 
 check: fmt-check tidy-check build vet test ## Formatação, go.mod, build, vet e testes
