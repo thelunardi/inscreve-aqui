@@ -14,7 +14,7 @@ var (
 	ErrInvalidCPF             = errors.New("cpf is invalid")
 	ErrInvalidBirthDate       = errors.New("birth date must be in the past and at most 120 years ago")
 	ErrInvalidShirtSize       = errors.New("shirt size must be one of PP, P, M, G, GG, XGG")
-	ErrInvalidCategory        = errors.New("category is required")
+	ErrInvalidCategory        = errors.New("category is required and must belong to the event")
 	ErrDuplicateCPFInOrder    = errors.New("the same cpf appears more than once in the order")
 	ErrCPFAlreadyRegistered   = errors.New("cpf is already registered in this event")
 	ErrInvalidTransition      = errors.New("invalid registration status transition")

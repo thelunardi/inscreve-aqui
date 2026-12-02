@@ -3,6 +3,31 @@
 # O schema vem das migrations, então o código gerado acompanha o banco real.
 version: "2"
 
+# Tipos Go para colunas do PostgreSQL, compartilhados por todos os módulos.
+# Colunas que aceitam NULL viram ponteiros em vez de tipos pgtype.
+overrides:
+  go:
+    overrides:
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          type: time.Time
+          pointer: true
+      - db_type: date
+        go_type: time.Time
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+      - db_type: pg_catalog.int4
+        nullable: true
+        go_type:
+          type: int32
+          pointer: true
+
 sql:
   - engine: postgresql
     schema: migrations
@@ -13,6 +38,13 @@ sql:
         out: internal/events/internal/postgres/sqlcgen
         sql_package: pgx/v5
         emit_empty_slices: true
-        overrides:
-          - db_type: timestamptz
-            go_type: time.Time
+
+  - engine: postgresql
+    schema: migrations
+    queries: internal/registrations/internal/postgres/queries.sql
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/registrations/internal/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_empty_slices: true

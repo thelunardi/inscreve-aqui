@@ -41,7 +41,7 @@ type Order struct {
 	Status         string
 	IdempotencyKey pgtype.UUID
 	ExpiresAt      time.Time
-	PaidAt         pgtype.Timestamptz
+	PaidAt         *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
@@ -49,7 +49,7 @@ type Order struct {
 type OrderStatusHistory struct {
 	ID         int64
 	OrderID    int64
-	FromStatus pgtype.Text
+	FromStatus *string
 	ToStatus   string
 	Actor      string
 	CreatedAt  time.Time
@@ -63,9 +63,9 @@ type OutboxMessage struct {
 	Status        string
 	Attempts      int32
 	NextAttemptAt time.Time
-	LastError     pgtype.Text
+	LastError     *string
 	CreatedAt     time.Time
-	SentAt        pgtype.Timestamptz
+	SentAt        *time.Time
 }
 
 type Payment struct {
@@ -76,7 +76,7 @@ type Payment struct {
 	AmountCents int64
 	Status      string
 	ExpiresAt   time.Time
-	ApprovedAt  pgtype.Timestamptz
+	ApprovedAt  *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -84,7 +84,7 @@ type Payment struct {
 type PaymentStatusHistory struct {
 	ID         int64
 	PaymentID  int64
-	FromStatus pgtype.Text
+	FromStatus *string
 	ToStatus   string
 	Actor      string
 	CreatedAt  time.Time
@@ -98,9 +98,9 @@ type ReceivedWebhook struct {
 	Status          string
 	Attempts        int32
 	NextAttemptAt   time.Time
-	LastError       pgtype.Text
+	LastError       *string
 	ReceivedAt      time.Time
-	ProcessedAt     pgtype.Timestamptz
+	ProcessedAt     *time.Time
 }
 
 type Registration struct {
@@ -110,9 +110,9 @@ type Registration struct {
 	CategoryID int64
 	Name       string
 	Cpf        string
-	BirthDate  pgtype.Date
-	ShirtSize  pgtype.Text
-	BibNumber  pgtype.Int4
+	BirthDate  time.Time
+	ShirtSize  *string
+	BibNumber  *int32
 	Status     string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -121,7 +121,7 @@ type Registration struct {
 type RegistrationStatusHistory struct {
 	ID             int64
 	RegistrationID int64
-	FromStatus     pgtype.Text
+	FromStatus     *string
 	ToStatus       string
 	Actor          string
 	CreatedAt      time.Time
