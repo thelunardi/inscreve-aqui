@@ -134,3 +134,73 @@ func (q *Queries) InsertStatusHistory(ctx context.Context, arg InsertStatusHisto
 	)
 	return err
 }
+
+const lockNextDueOrder = `-- name: LockNextDueOrder :one
+SELECT id, code, event_id, buyer_name, buyer_email, total_cents, status, idempotency_key, expires_at, paid_at, created_at, updated_at
+  FROM orders
+ WHERE status = 'awaiting_payment'
+   AND expires_at <= $1
+   AND NOT (id = ANY ($2::bigint[]))
+ ORDER BY expires_at, id
+ LIMIT 1
+   FOR UPDATE SKIP LOCKED
+`
+
+type LockNextDueOrderParams struct {
+	Now     time.Time
+	SkipIds []int64
+}
+
+// Trava o próximo pedido vencido que nenhuma outra transação esteja usando.
+// SKIP LOCKED deixa vários workers rodarem juntos sem esperar um pelo outro.
+// O status é literal para o PostgreSQL usar o índice parcial
+// ix_orders_awaiting_expires. skip_ids são pedidos que já falharam nesta rodada.
+func (q *Queries) LockNextDueOrder(ctx context.Context, arg LockNextDueOrderParams) (Order, error) {
+	row := q.db.QueryRow(ctx, lockNextDueOrder, arg.Now, arg.SkipIds)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.EventID,
+		&i.BuyerName,
+		&i.BuyerEmail,
+		&i.TotalCents,
+		&i.Status,
+		&i.IdempotencyKey,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateOrderStatus = `-- name: UpdateOrderStatus :execrows
+UPDATE orders
+   SET status = $1,
+       paid_at = $2,
+       updated_at = now()
+ WHERE id = $3
+   AND status = $4
+`
+
+type UpdateOrderStatusParams struct {
+	Status     string
+	PaidAt     *time.Time
+	ID         int64
+	FromStatus string
+}
+
+// Muda o status só se ele ainda for from_status, como proteção extra.
+func (q *Queries) UpdateOrderStatus(ctx context.Context, arg UpdateOrderStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateOrderStatus,
+		arg.Status,
+		arg.PaidAt,
+		arg.ID,
+		arg.FromStatus,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

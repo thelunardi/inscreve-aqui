@@ -27,6 +27,7 @@ type (
 	Status           = domain.Status
 	PlaceOrderParams = app.PlaceOrderParams
 	OrderDetails     = app.OrderDetails
+	ExpireResult     = app.ExpireResult
 )
 
 // Status de pedido.
@@ -78,4 +79,11 @@ func (m *Module) PlaceOrder(ctx context.Context, p PlaceOrderParams) (OrderDetai
 // comprovante. Aceita o código em minúsculas e sem hífen.
 func (m *Module) GetOrderByCode(ctx context.Context, code string) (OrderDetails, error) {
 	return m.svc.GetOrderByCode(ctx, code)
+}
+
+// ExpireDue expira até limit pedidos não pagos com prazo vencido, devolvendo
+// as vagas e cancelando as inscrições. Seguro para vários workers ao mesmo
+// tempo. Veja app.Service.ExpireDue.
+func (m *Module) ExpireDue(ctx context.Context, limit int) (ExpireResult, error) {
+	return m.svc.ExpireDue(ctx, limit)
 }

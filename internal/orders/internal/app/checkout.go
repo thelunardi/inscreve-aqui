@@ -26,12 +26,15 @@ const maxCodeAttempts = 3
 type Repository interface {
 	Insert(ctx context.Context, tx db.Tx, o domain.Order, actor string) (saved domain.Order, created bool, err error)
 	GetByCode(ctx context.Context, code string) (domain.Order, error)
+	LockNextDue(ctx context.Context, tx db.Tx, now time.Time, skip []int64) (o domain.Order, found bool, err error)
+	UpdateStatus(ctx context.Context, tx db.Tx, o domain.Order, from domain.Status, actor string) error
 }
 
 // Events é o que o checkout usa do módulo events. É satisfeito por *events.Module.
 type Events interface {
 	GetEvent(ctx context.Context, id int64) (events.EventDetails, error)
 	ReserveSlots(ctx context.Context, tx db.Tx, categoryID int64, n int) error
+	ReleaseSlots(ctx context.Context, tx db.Tx, categoryID int64, n int) error
 }
 
 // Registrations é o que o checkout usa do módulo registrations. É satisfeito
@@ -40,6 +43,7 @@ type Registrations interface {
 	Validate(participants []registrations.NewParticipant) error
 	CreateReserved(ctx context.Context, tx db.Tx, orderID, eventID int64, participants []registrations.NewParticipant, actor string) ([]registrations.Registration, error)
 	ListByOrder(ctx context.Context, orderID int64) ([]registrations.Registration, error)
+	CancelByOrder(ctx context.Context, tx db.Tx, orderID int64, actor string) ([]registrations.Registration, error)
 }
 
 // Transactor abre transações. É satisfeito por *db.Transactor.
@@ -139,7 +143,11 @@ func (s *Service) placeInTx(ctx context.Context, order domain.Order, participant
 			return nil
 		}
 
-		for _, r := range slotRequests(participants) {
+		categoryIDs := make([]int64, len(participants))
+		for i, p := range participants {
+			categoryIDs[i] = p.CategoryID
+		}
+		for _, r := range slotRequests(categoryIDs) {
 			if err := s.events.ReserveSlots(ctx, tx, r.categoryID, r.quantity); err != nil {
 				return err
 			}
@@ -199,14 +207,17 @@ type slotRequest struct {
 	quantity   int
 }
 
-// slotRequests agrupa os participantes por categoria, em ordem crescente de ID.
+// slotRequests conta as vagas por categoria (uma por item de categoryIDs) e as
+// devolve em ordem crescente de ID de categoria.
 //
-// A ordem fixa evita deadlock: sem ela, um pedido que reserva as categorias
-// A e B e outro que reserva B e A podem travar um esperando o lock do outro.
-func slotRequests(participants []registrations.NewParticipant) []slotRequest {
+// Toda operação que trava categorias (reserva no checkout, devolução na
+// expiração) usa esta ordem. A ordem fixa evita deadlock: sem ela, um pedido
+// que trava as categorias A e B e outro que trava B e A podem ficar cada um
+// esperando o lock do outro.
+func slotRequests(categoryIDs []int64) []slotRequest {
 	counts := make(map[int64]int)
-	for _, p := range participants {
-		counts[p.CategoryID]++
+	for _, id := range categoryIDs {
+		counts[id]++
 	}
 	ids := make([]int64, 0, len(counts))
 	for id := range counts {

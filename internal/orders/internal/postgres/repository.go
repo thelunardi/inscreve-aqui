@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -78,6 +79,56 @@ func (r *Repository) GetByCode(ctx context.Context, code string) (domain.Order, 
 		return domain.Order{}, fmt.Errorf("get order by code: %w", err)
 	}
 	return toOrder(row), nil
+}
+
+// LockNextDue trava, dentro de tx, o próximo pedido aguardando pagamento com
+// prazo vencido em now, ignorando os IDs em skip e pedidos travados por
+// outras transações. found é false quando não há nenhum.
+func (r *Repository) LockNextDue(ctx context.Context, tx db.Tx, now time.Time, skip []int64) (o domain.Order, found bool, err error) {
+	if skip == nil {
+		skip = []int64{}
+	}
+	row, err := sqlcgen.New(db.PgxTx(tx)).LockNextDueOrder(ctx, sqlcgen.LockNextDueOrderParams{Now: now, SkipIds: skip})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Order{}, false, nil
+	}
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("lock next due order: %w", err)
+	}
+	return toOrder(row), true, nil
+}
+
+// UpdateStatus grava o status de o, que estava em from, e uma linha de
+// histórico, dentro de tx.
+func (r *Repository) UpdateStatus(ctx context.Context, tx db.Tx, o domain.Order, from domain.Status, actor string) error {
+	q := sqlcgen.New(db.PgxTx(tx))
+	var paidAt *time.Time
+	if !o.PaidAt.IsZero() {
+		paidAt = &o.PaidAt
+	}
+	affected, err := q.UpdateOrderStatus(ctx, sqlcgen.UpdateOrderStatusParams{
+		ID:         o.ID,
+		Status:     string(o.Status),
+		PaidAt:     paidAt,
+		FromStatus: string(from),
+	})
+	if err != nil {
+		return fmt.Errorf("update order %d to %s: %w", o.ID, o.Status, err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("update order %d to %s: status is no longer %s", o.ID, o.Status, from)
+	}
+	fromStatus := string(from)
+	err = q.InsertStatusHistory(ctx, sqlcgen.InsertStatusHistoryParams{
+		OrderID:    o.ID,
+		FromStatus: &fromStatus,
+		ToStatus:   string(o.Status),
+		Actor:      actor,
+	})
+	if err != nil {
+		return fmt.Errorf("insert history of order %d: %w", o.ID, err)
+	}
+	return nil
 }
 
 func toOrder(row sqlcgen.Order) domain.Order {
