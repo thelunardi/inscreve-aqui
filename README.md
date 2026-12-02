@@ -38,6 +38,7 @@ Outros comandos úteis:
 | Comando | O que faz |
 | --- | --- |
 | `make help` | Lista todos os comandos |
+| `make worker` | Roda o worker, que expira pedidos não pagos (Ctrl+C para parar) |
 | `make migrate-status` | Mostra as migrations aplicadas e pendentes |
 | `make migration name=create_x` | Cria uma migration nova, já numerada |
 | `make migrate-down` | Desfaz a última migration (só com `APP_ENV=development`) |
@@ -47,4 +48,4 @@ Outros comandos úteis:
 
 ## Status
 
-Em desenvolvimento. Pronto: schema do banco com as garantias dos ADRs, migrations e CI. MVP: organizador cria o evento e as categorias, participante se inscreve e paga via Pix, recebe comprovante com código, e o organizador gera a lista de largada a partir das inscrições confirmadas.
+Em desenvolvimento. Pronto: schema do banco com as garantias dos ADRs, migrations, CI, cadastro de eventos e categorias, checkout (pedido, reserva de vagas e inscrições em uma transação) e expiração de pedidos não pagos. Falta: pagamento Pix, API HTTP e frontend. MVP: organizador cria o evento e as categorias, participante se inscreve e paga via Pix, recebe comprovante com código, e o organizador gera a lista de largada a partir das inscrições confirmadas.
