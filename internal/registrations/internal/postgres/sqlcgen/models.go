@@ -6,8 +6,6 @@ package sqlcgen
 
 import (
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Category struct {
@@ -39,7 +37,7 @@ type Order struct {
 	BuyerEmail     string
 	TotalCents     int64
 	Status         string
-	IdempotencyKey pgtype.UUID
+	IdempotencyKey string
 	ExpiresAt      time.Time
 	PaidAt         *time.Time
 	CreatedAt      time.Time

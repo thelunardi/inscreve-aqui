@@ -27,6 +27,8 @@ overrides:
         go_type:
           type: int32
           pointer: true
+      - db_type: uuid
+        go_type: string
 
 sql:
   - engine: postgresql
@@ -46,5 +48,15 @@ sql:
       go:
         package: sqlcgen
         out: internal/registrations/internal/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_empty_slices: true
+
+  - engine: postgresql
+    schema: migrations
+    queries: internal/orders/internal/postgres/queries.sql
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/orders/internal/postgres/sqlcgen
         sql_package: pgx/v5
         emit_empty_slices: true

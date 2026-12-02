@@ -9,6 +9,7 @@ var (
 	ErrInvalidBuyerEmail     = errors.New("buyer email is invalid")
 	ErrInvalidIdempotencyKey = errors.New("idempotency key must be a UUID")
 	ErrInvalidCode           = errors.New("order code is invalid")
+	ErrCodeTaken             = errors.New("order code is already in use")
 	ErrNoParticipants        = errors.New("order must have at least one participant")
 	ErrTooManyParticipants   = errors.New("order must have at most 10 participants")
 	ErrInvalidItemPrice      = errors.New("item price must be greater than zero")
