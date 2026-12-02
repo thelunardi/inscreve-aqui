@@ -80,7 +80,7 @@ Regras dos módulos (ADR-0001 e ADR-0008):
 - Dependências apontam para dentro: `domain` não importa nada de infraestrutura; `app` importa `domain` e declara interfaces; `postgres` e `http` as implementam ou usam. Entre as camadas (`domain`, `app`, `http`), só `postgres` importa `pgx`; fora delas, só `platform` e os pontos de composição (o pacote raiz de cada módulo e `cmd/`), que recebem o pool de conexões.
 - SQL existe somente no pacote `postgres`. Os tipos gerados pelo sqlc não saem dele: o repositório os converte em entidades de domínio.
 - Interfaces pequenas, declaradas por quem as usa (em `app`). Não crie interface para cada struct.
-- Transações: `platform` oferece um `Transactor` (`WithinTx(ctx, func(ctx context.Context, tx db.Tx) error) error`). `db.Tx` é opaco e passado explicitamente aos repositórios; nunca carregue a transação no `context.Context`.
+- Transações: `platform` oferece um `Transactor` (`WithinTx(ctx, func(ctx context.Context, tx db.Tx) error) error`). `db.Tx` é opaco e passado explicitamente aos repositórios; nunca carregue a transação no `context.Context`. Dentro de `WithinTx`, todo acesso ao banco usa a `tx`, inclusive leituras: pedir uma conexão ao pool enquanto se segura a da transação pode esgotar o pool e travar tudo (módulos oferecem variantes `...InTx` para isso).
 - Transições de status são métodos da entidade (`order.MarkPaid()`, `registration.Confirm()`) que devolvem erro de domínio quando a transição é inválida.
 - Dependências montadas à mão em `cmd/api` e `cmd/worker`, sem framework de injeção.
 
