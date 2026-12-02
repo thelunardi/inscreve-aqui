@@ -118,3 +118,75 @@ func (q *Queries) ListRegistrationsByOrder(ctx context.Context, orderID int64) (
 	}
 	return items, nil
 }
+
+const lockRegistrationsByOrder = `-- name: LockRegistrationsByOrder :many
+SELECT id, order_id, event_id, category_id, name, cpf, birth_date, shirt_size, bib_number, status, created_at, updated_at
+  FROM registrations
+ WHERE order_id = $1
+ ORDER BY id
+   FOR UPDATE
+`
+
+// Trava as inscrições de um pedido até o fim da transação.
+func (q *Queries) LockRegistrationsByOrder(ctx context.Context, orderID int64) ([]Registration, error) {
+	rows, err := q.db.Query(ctx, lockRegistrationsByOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Registration{}
+	for rows.Next() {
+		var i Registration
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.EventID,
+			&i.CategoryID,
+			&i.Name,
+			&i.Cpf,
+			&i.BirthDate,
+			&i.ShirtSize,
+			&i.BibNumber,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateRegistrationStatus = `-- name: UpdateRegistrationStatus :execrows
+UPDATE registrations
+   SET status = $1,
+       bib_number = $2,
+       updated_at = now()
+ WHERE id = $3
+   AND status = $4
+`
+
+type UpdateRegistrationStatusParams struct {
+	Status     string
+	BibNumber  *int32
+	ID         int64
+	FromStatus string
+}
+
+// Muda o status só se ele ainda for from_status, como proteção extra.
+func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegistrationStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateRegistrationStatus,
+		arg.Status,
+		arg.BibNumber,
+		arg.ID,
+		arg.FromStatus,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

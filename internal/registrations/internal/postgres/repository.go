@@ -86,6 +86,55 @@ func (r *Repository) ListByOrder(ctx context.Context, orderID int64) ([]domain.R
 	return regs, nil
 }
 
+// LockByOrder busca e trava as inscrições de um pedido até o fim de tx.
+func (r *Repository) LockByOrder(ctx context.Context, tx db.Tx, orderID int64) ([]domain.Registration, error) {
+	rows, err := sqlcgen.New(db.PgxTx(tx)).LockRegistrationsByOrder(ctx, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("lock registrations of order %d: %w", orderID, err)
+	}
+	regs := make([]domain.Registration, len(rows))
+	for i, row := range rows {
+		if regs[i], err = toRegistration(row); err != nil {
+			return nil, err
+		}
+	}
+	return regs, nil
+}
+
+// UpdateStatus grava o status e o número de peito de reg, que estava em from,
+// e uma linha de histórico, dentro de tx.
+func (r *Repository) UpdateStatus(ctx context.Context, tx db.Tx, reg domain.Registration, from domain.Status, actor string) error {
+	q := sqlcgen.New(db.PgxTx(tx))
+	var bib *int32
+	if reg.BibNumber > 0 {
+		b := int32(reg.BibNumber)
+		bib = &b
+	}
+	affected, err := q.UpdateRegistrationStatus(ctx, sqlcgen.UpdateRegistrationStatusParams{
+		ID:         reg.ID,
+		Status:     string(reg.Status),
+		BibNumber:  bib,
+		FromStatus: string(from),
+	})
+	if err != nil {
+		return fmt.Errorf("update registration %d to %s: %w", reg.ID, reg.Status, err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("update registration %d to %s: status is no longer %s", reg.ID, reg.Status, from)
+	}
+	fromStatus := string(from)
+	err = q.InsertStatusHistory(ctx, sqlcgen.InsertStatusHistoryParams{
+		RegistrationID: reg.ID,
+		FromStatus:     &fromStatus,
+		ToStatus:       string(reg.Status),
+		Actor:          actor,
+	})
+	if err != nil {
+		return fmt.Errorf("insert history of registration %d: %w", reg.ID, err)
+	}
+	return nil
+}
+
 func toRegistration(row sqlcgen.Registration) (domain.Registration, error) {
 	cpf, err := domain.ParseCPF(row.Cpf)
 	if err != nil {

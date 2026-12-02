@@ -188,3 +188,74 @@ func containsCPF(s string) bool {
 	}
 	return false
 }
+
+func TestCancelByOrder(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	orderID := f.order(t, 1)
+	if _, err := f.create(t, orderID, f.participant(1), f.participant(2)); err != nil {
+		t.Fatal(err)
+	}
+
+	cancel := func() ([]registrations.Registration, error) {
+		var canceled []registrations.Registration
+		err := f.tr.WithinTx(context.Background(), func(ctx context.Context, tx db.Tx) error {
+			var err error
+			canceled, err = f.m.CancelByOrder(ctx, tx, orderID, "expiration_job")
+			return err
+		})
+		return canceled, err
+	}
+
+	canceled, err := cancel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(canceled) != 2 || canceled[0].Status != registrations.StatusCanceled {
+		t.Fatalf("canceled = %+v, want 2 canceled registrations", canceled)
+	}
+	var history int
+	err = f.pool.QueryRow(context.Background(), `
+		SELECT count(*) FROM registration_status_history h
+		  JOIN registrations r ON r.id = h.registration_id
+		 WHERE r.order_id = $1 AND h.from_status = 'reserved' AND h.to_status = 'canceled' AND h.actor = 'expiration_job'`,
+		orderID).Scan(&history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if history != 2 {
+		t.Fatalf("cancel history rows = %d, want 2", history)
+	}
+
+	// Repetir não faz nada: as inscrições já estão canceladas.
+	if again, err := cancel(); err != nil || len(again) != 0 {
+		t.Fatalf("second cancel: %d canceled, err = %v, want 0 and nil", len(again), err)
+	}
+
+	// O CPF fica livre para uma nova inscrição no mesmo evento.
+	if _, err := f.create(t, f.order(t, 2), f.participant(1)); err != nil {
+		t.Fatalf("new registration after cancel: %v", err)
+	}
+}
+
+func TestCancelByOrderRefusesConfirmed(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	orderID := f.order(t, 1)
+	regs, err := f.create(t, orderID, f.participant(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(context.Background(),
+		`UPDATE registrations SET status = 'confirmed', bib_number = 1 WHERE id = $1`, regs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	err = f.tr.WithinTx(context.Background(), func(ctx context.Context, tx db.Tx) error {
+		_, err := f.m.CancelByOrder(ctx, tx, orderID, "expiration_job")
+		return err
+	})
+	if !errors.Is(err, registrations.ErrInvalidTransition) {
+		t.Fatalf("err = %v, want %v", err, registrations.ErrInvalidTransition)
+	}
+}

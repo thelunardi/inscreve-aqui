@@ -75,3 +75,9 @@ func (m *Module) CreateReserved(ctx context.Context, tx db.Tx, orderID, eventID 
 func (m *Module) ListByOrder(ctx context.Context, orderID int64) ([]Registration, error) {
 	return m.svc.ListByOrder(ctx, orderID)
 }
+
+// CancelByOrder cancela as inscrições reservadas de um pedido, dentro da
+// transação tx de quem chama, e devolve as que foram canceladas.
+func (m *Module) CancelByOrder(ctx context.Context, tx db.Tx, orderID int64, actor string) ([]Registration, error) {
+	return m.svc.CancelByOrder(ctx, tx, orderID, actor)
+}
