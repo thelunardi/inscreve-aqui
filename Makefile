@@ -5,7 +5,7 @@ export
 # dependências dele para o go.mod do projeto.
 SQLC = go tool -modfile=tools/go.mod sqlc
 
-.PHONY: help db-up db-down db-reset migrate-up migrate-status migrate-down migration sqlc-generate sqlc-check fmt-check tidy-check build vet test test-race check
+.PHONY: help db-up db-down db-reset worker migrate-up migrate-status migrate-down migration sqlc-generate sqlc-check fmt-check tidy-check build vet test test-race check
 
 help: ## Lista os comandos disponíveis
 	@grep -hE '^[a-z-]+:.*## ' Makefile | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -19,6 +19,9 @@ db-down: ## Para o PostgreSQL local (mantém os dados)
 db-reset: ## Apaga os dados do PostgreSQL local e sobe de novo
 	docker compose down -v
 	docker compose up -d --wait postgres
+
+worker: ## Roda o worker (expiração de pedidos); Ctrl+C para parar
+	go run ./cmd/worker
 
 migrate-up: ## Aplica as migrations pendentes
 	go run ./cmd/migrate up
