@@ -43,6 +43,7 @@ type Registrations interface {
 	Validate(participants []registrations.NewParticipant) error
 	CreateReserved(ctx context.Context, tx db.Tx, orderID, eventID int64, participants []registrations.NewParticipant, actor string) ([]registrations.Registration, error)
 	ListByOrder(ctx context.Context, orderID int64) ([]registrations.Registration, error)
+	ListByOrderInTx(ctx context.Context, tx db.Tx, orderID int64) ([]registrations.Registration, error)
 	CancelByOrder(ctx context.Context, tx db.Tx, orderID int64, actor string) ([]registrations.Registration, error)
 }
 

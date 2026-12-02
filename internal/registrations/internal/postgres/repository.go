@@ -73,7 +73,18 @@ func (r *Repository) CreateReserved(ctx context.Context, tx db.Tx, regs []domain
 
 // ListByOrder lista as inscrições de um pedido, na ordem em que foram criadas.
 func (r *Repository) ListByOrder(ctx context.Context, orderID int64) ([]domain.Registration, error) {
-	rows, err := sqlcgen.New(r.pool).ListRegistrationsByOrder(ctx, orderID)
+	return listByOrder(ctx, sqlcgen.New(r.pool), orderID)
+}
+
+// ListByOrderInTx é como ListByOrder, mas lê dentro de tx. Quem está em uma
+// transação deve usar esta versão: pedir uma segunda conexão ao pool enquanto
+// segura a da transação pode esgotar o pool e travar todas as transações.
+func (r *Repository) ListByOrderInTx(ctx context.Context, tx db.Tx, orderID int64) ([]domain.Registration, error) {
+	return listByOrder(ctx, sqlcgen.New(db.PgxTx(tx)), orderID)
+}
+
+func listByOrder(ctx context.Context, q *sqlcgen.Queries, orderID int64) ([]domain.Registration, error) {
+	rows, err := q.ListRegistrationsByOrder(ctx, orderID)
 	if err != nil {
 		return nil, fmt.Errorf("list registrations of order %d: %w", orderID, err)
 	}

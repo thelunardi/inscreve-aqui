@@ -68,9 +68,9 @@ func (s *Service) expireNext(ctx context.Context, skip []int64) (id int64, found
 			return err
 		}
 
-		// As inscrições só mudam com o pedido travado, que está travado
-		// por esta transação; ler pelo pool é seguro.
-		regs, err := s.registrations.ListByOrder(ctx, order.ID)
+		// Lê pela transação, nunca pelo pool: com o pool, cada worker seguraria
+		// uma conexão e pediria outra, e vários workers juntos esgotariam o pool.
+		regs, err := s.registrations.ListByOrderInTx(ctx, tx, order.ID)
 		if err != nil {
 			return err
 		}

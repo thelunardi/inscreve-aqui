@@ -14,6 +14,7 @@ import (
 type Repository interface {
 	CreateReserved(ctx context.Context, tx db.Tx, regs []domain.Registration, actor string) ([]domain.Registration, error)
 	ListByOrder(ctx context.Context, orderID int64) ([]domain.Registration, error)
+	ListByOrderInTx(ctx context.Context, tx db.Tx, orderID int64) ([]domain.Registration, error)
 	LockByOrder(ctx context.Context, tx db.Tx, orderID int64) ([]domain.Registration, error)
 	UpdateStatus(ctx context.Context, tx db.Tx, reg domain.Registration, from domain.Status, actor string) error
 }
@@ -49,6 +50,12 @@ func (s *Service) CreateReserved(ctx context.Context, tx db.Tx, orderID, eventID
 // ListByOrder lista as inscrições de um pedido.
 func (s *Service) ListByOrder(ctx context.Context, orderID int64) ([]domain.Registration, error) {
 	return s.repo.ListByOrder(ctx, orderID)
+}
+
+// ListByOrderInTx lista as inscrições de um pedido dentro da transação tx de
+// quem chama.
+func (s *Service) ListByOrderInTx(ctx context.Context, tx db.Tx, orderID int64) ([]domain.Registration, error) {
+	return s.repo.ListByOrderInTx(ctx, tx, orderID)
 }
 
 // CancelByOrder cancela as inscrições reservadas de um pedido, dentro da
